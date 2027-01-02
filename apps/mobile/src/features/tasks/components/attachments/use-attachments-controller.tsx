@@ -26,12 +26,14 @@ import {
   type AttachmentDoc,
 } from '@/data/attachments';
 import type { TaskDoc } from '@/data/types';
+import { stopPlayback } from '@/features/voice';
 import { useIsOnline } from '@/hooks/use-network';
 import { fmt } from '@/i18n';
 
 import { AttachmentViewer, VIEWER_TOASTER } from './attachment-viewer';
 import { AS } from '../../attachment-strings';
 import { openFile, saveImage, shareFile } from '../../data/attachment-files';
+import { playsInPlace } from '../../domain/voice-notes';
 import { OptionMenu, type MenuHandle, type MenuOption } from '../option-menu';
 
 import type { TaskAttachmentsValue } from './attachments-context';
@@ -71,6 +73,8 @@ export function useAttachmentsController({
   const [notes, setNotes] = React.useState<Record<string, string>>({});
 
   React.useEffect(() => startAttachmentOutbox(), []);
+  // A voice note of this task doesn't play on without its task (KD-87).
+  React.useEffect(() => () => stopPlayback(), []);
 
   const outbox = React.useMemo(() => {
     const out: Record<string, (typeof allOutbox)[string]> = {};
@@ -160,7 +164,9 @@ export function useAttachmentsController({
             { key: 'remove', label: AS.menu.remove, icon: Trash2, destructive: true },
           ]
         : [
-            { key: 'open', label: AS.menu.open, icon: ExternalLink },
+            ...(playsInPlace(target.attachment)
+              ? []
+              : [{ key: 'open', label: AS.menu.open, icon: ExternalLink }]),
             { key: 'share', label: AS.menu.share, icon: Share2 },
             ...(rights.full && isImageMime(target.attachment.mime) && target.attachment.thumbPath
               ? [
@@ -208,6 +214,7 @@ export function useAttachmentsController({
 
   // The viewer moves on when the one on screen is deleted, and closes itself after the last.
   const viewerOpen = viewerId_ != null;
+  const shown = attachments.filter((a) => !playsInPlace(a));
 
   const context: TaskAttachmentsValue = React.useMemo(
     () => ({
@@ -245,7 +252,7 @@ export function useAttachmentsController({
       {confirmElement}
       {viewerOpen ? (
         <AttachmentViewer
-          items={attachments}
+          items={shown}
           startId={viewerId_ as string}
           coverId={coverId}
           outbox={outbox}

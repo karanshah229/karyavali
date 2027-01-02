@@ -1,7 +1,7 @@
 import { Slot } from '@rn-primitives/slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
-import { Text as RNText, type Role } from 'react-native';
+import { Platform, Text as RNText, type Role } from 'react-native';
 
 import { cn } from '@/lib/utils';
 
@@ -77,10 +77,22 @@ function Text({ className, asChild = false, variant = 'default', ...props }: Tex
   );
 }
 
+/**
+ * For a text of several words in a box that is only as wide as the text (a link in a row, a chip):
+ * on Android such a text can lose its last word ("Voice" for "Voice qzgnf", "just" for "just now").
+ * React Native measures it a second time against its own width, rounded down to a whole pixel
+ * (TextLayoutManager.createLayout), and then it no longer fits on its one line. A space at the end
+ * is measured too, but may hang over the edge, so it is the room that is missing. Better where it is
+ * possible: let the text fill the row (flex-1).
+ */
+function withRoom(text: string): string {
+  return Platform.OS === 'android' && text ? `${text} ` : text;
+}
+
 /** Marks its children as the label of a pressable (see `PressableLabelContext`). */
 function PressableLabel({ children }: { children: React.ReactNode }) {
   return <PressableLabelContext.Provider value={true}>{children}</PressableLabelContext.Provider>;
 }
 
-export { PressableLabel, Text, TextClassContext, textVariants };
+export { PressableLabel, Text, TextClassContext, textVariants, withRoom };
 export type { TextProps };

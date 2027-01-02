@@ -98,6 +98,8 @@ export type PreparedFile = {
   thumbUri: string | null;
   width: number | null;
   height: number | null;
+  /** A voice note: its length (KD-87). */
+  durationMs?: number;
 };
 
 /** Server acks of fresh attachment docs: the upload waits for its doc (storage rules read it). */
@@ -130,6 +132,7 @@ export function addAttachment(
       size: file.size,
       width: file.width,
       height: file.height,
+      durationMs: file.durationMs ?? null,
       commentId: opts.commentId ?? null,
     },
     serverTimestamp(),

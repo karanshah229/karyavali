@@ -1,4 +1,4 @@
-import { Camera, FileUp, Images, Plus } from 'lucide-react-native';
+import { Camera, FileUp, Images, Mic, Plus } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -7,22 +7,28 @@ import { Text } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import { addAttachment } from '@/data/attachments';
 import type { TaskDoc } from '@/data/types';
+import { voiceSupported, VS } from '@/features/voice';
 import { fmt } from '@/i18n';
 
 import { AttachmentTile } from './attachment-tile';
+import { VoiceNoteRow } from './voice-note-row';
 import { AS } from '../../attachment-strings';
-import { anyWaiting, gridSlice, tileSize, tileState } from '../../domain/attachments';
+import { anyWaiting, gridSlice, tileSize, tileState, VOICE_FIRST } from '../../domain/attachments';
+import { playsInPlace } from '../../domain/voice-notes';
 import { OptionMenu, type MenuHandle } from '../option-menu';
 
-import type { AttachmentPicker } from './use-attachment-picker';
+import type { AddSource, AttachmentPicker } from './use-attachment-picker';
 import type { AttachmentsController } from './use-attachments-controller';
-import type { PickSource } from '../../data/attachment-files';
+import type { PeopleDirectory } from '../../hooks/use-people-directory';
 
 const GAP = 8;
 
 type Props = {
   task: TaskDoc;
   controller: AttachmentsController;
+  /** Whose voice note it is. */
+  directory: PeopleDirectory;
+  viewerId: string | null;
   /** The task's own: pasted and dropped files go through it too (KD-87). */
   picker: AttachmentPicker;
   /** Owners and Members on a live task: the Add tile (12.1). */
@@ -38,13 +44,15 @@ type Props = {
 /**
  * T3 Attachments section (ux-spec 12.4.5): "ATTACHMENTS · {n}", a 3-column grid of square tiles
  * (first 6, then "Show all ({n})"), an Add tile with "Take photo" · "Choose photos" ·
- * "Choose file", upload states on tiles and the inline error lines under the grid.
+ * "Choose file" · "Record voice note", voice notes as rows under it (KD-87), upload states on tiles and the inline error lines under the grid.
  * Shown while any attachment exists or while "Add details" → "Attachment" is being picked: no
  * attachments and nothing being added hides it, also after the last one is deleted (F-4d xi).
  */
 export function AttachmentsSection({
   task,
   controller,
+  directory,
+  viewerId,
   picker,
   canAdd,
   adding,
@@ -83,12 +91,17 @@ export function AttachmentsSection({
   }
 
   const size = tileSize(width, GAP);
-  const { visible, hiddenCount } = gridSlice(attachments, expanded);
+  const tiles = gridSlice(
+    attachments.filter((a) => !playsInPlace(a)),
+    expanded,
+  );
+  const voices = gridSlice(attachments.filter(playsInPlace), expanded, VOICE_FIRST);
+  const hiddenCount = tiles.hiddenCount + voices.hiddenCount;
   const states = attachments.map((a) =>
     tileState({ outbox: outbox[a.id], online, remoteMissing: missing[a.id] }),
   );
 
-  const add = async (source: PickSource) => {
+  const add = async (source: AddSource) => {
     // One after the other: the first ones show while the rest are made ready.
     const files = await picker.pick(source, { onFile: (file) => void addAttachment(task, file) });
     // Nothing picked: back out. Otherwise the list effect ends adding once the file shows.
@@ -110,7 +123,7 @@ export function AttachmentsSection({
       </Text>
       {width > 0 ? (
         <View className="flex-row flex-wrap" style={{ gap: GAP }}>
-          {visible.map((a) => (
+          {tiles.visible.map((a) => (
             <AttachmentTile
               key={a.id}
               attachment={a}
@@ -141,6 +154,25 @@ export function AttachmentsSection({
               </Text>
             </Pressable>
           ) : null}
+        </View>
+      ) : null}
+      {voices.visible.length > 0 ? (
+        <View className="gap-2 pt-2">
+          {voices.visible.map((a) => (
+            <VoiceNoteRow
+              key={a.id}
+              attachment={a}
+              title={
+                a.uploaderId === viewerId
+                  ? VS.mine
+                  : fmt(VS.from, { name: directory.person(a.uploaderId).label })
+              }
+              state={states[attachments.indexOf(a)] ?? { kind: 'ready' }}
+              localUri={outbox[a.id]?.fileUri ?? null}
+              note={controller.notes[a.id] ?? null}
+              onMore={() => controller.longPress(a)}
+            />
+          ))}
         </View>
       ) : null}
       {hiddenCount > 0 ? (
@@ -202,10 +234,20 @@ export function AttachmentsSection({
                 icon: FileUp,
                 testID: TestIds.attachments.addFile,
               },
+              ...(voiceSupported()
+                ? [
+                    {
+                      key: 'voice',
+                      label: VS.record,
+                      icon: Mic,
+                      testID: TestIds.attachments.addVoice,
+                    },
+                  ]
+                : []),
             ],
           },
         ]}
-        onSelect={(key) => void add(key as PickSource)}
+        onSelect={(key) => void add(key as AddSource)}
         onCancel={() => onAddingChange(false)}
       />
       {picker.element}

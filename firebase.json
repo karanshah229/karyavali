@@ -80,7 +80,7 @@
             },
             {
               "key": "Permissions-Policy",
-              "value": "camera=(self), geolocation=(), microphone=(), payment=()"
+              "value": "camera=(self), geolocation=(), microphone=(self), payment=()"
             }
           ]
         },
@@ -139,7 +139,7 @@
             },
             {
               "key": "Permissions-Policy",
-              "value": "camera=(self), geolocation=(), microphone=(), payment=()"
+              "value": "camera=(self), geolocation=(), microphone=(self), payment=()"
             }
           ]
         },

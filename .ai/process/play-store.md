@@ -66,6 +66,7 @@ The app has no ads, analytics, crash reporting or other tracking SDKs (only Fire
 | Personal info › Phone number | Yes | Required | No | App functionality, Account management | Sign-in number; also the numbers of people you add by hand or invite |
 | Personal info › User IDs | Yes | Required | No | App functionality, Account management | Firebase user id and person id |
 | Photos and videos › Photos | Yes | Optional | No | App functionality | Profile photo (`avatars/`), photo attachments (re-encoded, no EXIF) |
+| Audio files › Voice or sound recordings | Yes | Optional | No | App functionality | Voice notes (from 0.8.0, KD-87): recorded only after "Record voice note", uploaded only after "Add", kept with the task |
 | Files and docs › Files and docs | Yes | Optional | No | App functionality | Task attachments, CSV/JSON files you import |
 | Contacts › Contacts | Yes | Optional | No | App functionality | Numbers sent for matching (non-matches not stored); names and numbers of matched contacts saved to your private area while "Names on the web app" is on; people added by hand |
 | Messages › Other in-app messages | Yes | Optional | No | App functionality | Task comments, replies, @mentions, reactions |
@@ -73,7 +74,7 @@ The app has no ads, analytics, crash reporting or other tracking SDKs (only Fire
 | App activity › Other user-generated content | Yes | Required | No | App functionality | Projects, statuses, tasks, notes, checklists, tags, time spent, relations, rules, templates, saved filters, WhatsApp templates |
 | Device or other IDs › Device or other IDs | Yes | Required | No | App functionality | FCM push token, platform and app version per device (stored only after notifications are allowed); the Firebase installation ID that the Messaging SDK creates on every install |
 
-Not collected: location (the time zone for reminders is not location data in Play's sense), email, financial info, health, audio, calendar (due dates are typed in the app, the device calendar is never read), web browsing, installed apps (the `whatsapp` package query only checks whether WhatsApp is there), search history (search runs on the device), and app info and performance.
+Not collected: location (the time zone for reminders is not location data in Play's sense), email, financial info, health, calendar (due dates are typed in the app, the device calendar is never read), web browsing, installed apps (the `whatsapp` package query only checks whether WhatsApp is there), search history (search runs on the device), and app info and performance.
 
 **Check before submitting:** Firebase publishes the answers its SDKs need on its page "Data disclosure for Google Play's data safety section". Auth processes the phone number, IP address and user agent to block abuse; Messaging uses the installation ID and token. Add anything that page lists for Auth, Firestore, Realtime Database, Functions, Storage and Messaging.
 
@@ -87,14 +88,15 @@ Target SDK 36, min SDK 24 (meets Play's target API level rule).
 |---|---|---|---|
 | `READ_CONTACTS` (dangerous) | expo-contacts | Find the people in your contacts who are on Karyavali | No form. The first-time setup slide "Find people in your contacts" says what is sent and saved before Android's prompt (ux-spec O6), which is Play's prominent disclosure. Keep that slide as it is |
 | `CAMERA` (dangerous) | expo-image-picker | Take a profile photo or a photo to attach to a task | None |
+| `RECORD_AUDIO` (dangerous, from 0.8.0) | expo-audio | Record a voice note (KD-87). Asked at the first "Record voice note", after a line that says what it is for | None found: Google's page on permissions doesn't mention the microphone. Look again in Play Console when uploading |
 | `POST_NOTIFICATIONS` (dangerous) | `app.config.ts` | Assignments, mentions, comments, status changes, reminders | None |
 | `WRITE_EXTERNAL_STORAGE`, only up to Android 12 | expo-media-library | "Save to device" on Android 12 and older, and the camera on Android 9 and older | None |
-| `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `WAKE_LOCK`, `VIBRATE` | React Native, NetInfo, Firebase, expo-haptics | Sync, offline state, haptics | None (normal permissions) |
+| `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `WAKE_LOCK`, `VIBRATE`, `MODIFY_AUDIO_SETTINGS` (from 0.8.0) | React Native, NetInfo, Firebase, expo-haptics | Sync, offline state, haptics | None (normal permissions) |
 | `c2dm.permission.RECEIVE`, `gsf.permission.READ_GSERVICES` | Firebase Messaging | Push notifications | None |
 | `BIND_GET_INSTALL_REFERRER_SERVICE` | expo-application (Install Referrer library) | Not used by the app's code | None |
 | `com.karyavali.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | Internal, signature-only | None |
 
-Removed with `blockedPermissions` in `app.config.ts`, and absent from the bundle: `SYSTEM_ALERT_WINDOW`, `WRITE_CONTACTS`, `READ_PHONE_STATE`, and (KD-36) `READ_EXTERNAL_STORAGE` and `READ_MEDIA_VISUAL_USER_SELECTED`, which expo-media-library declares but "Save to device" never asks for (it only writes; photos and files are picked with the system picker). Never present: `RECORD_AUDIO` (`microphonePermission: false`), `com.google.android.gms.permission.AD_ID`, `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` (so no Photo and video permissions declaration), foreground services, exact alarms, full-screen intents, `QUERY_ALL_PACKAGES` (the WhatsApp check is a `<queries>` entry for one package).
+Removed with `blockedPermissions` in `app.config.ts`, and absent from the bundle: `SYSTEM_ALERT_WINDOW`, `WRITE_CONTACTS`, `READ_PHONE_STATE`, and (KD-36) `READ_EXTERNAL_STORAGE` and `READ_MEDIA_VISUAL_USER_SELECTED`, which expo-media-library declares but "Save to device" never asks for (it only writes; photos and files are picked with the system picker). Never present: `com.google.android.gms.permission.AD_ID`, `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` (so no Photo and video permissions declaration), foreground services (background recording and playback of expo-audio and expo-video are switched off for this), exact alarms, full-screen intents, `QUERY_ALL_PACKAGES` (the WhatsApp check is a `<queries>` entry for one package).
 
 ## App content
 
@@ -147,7 +149,7 @@ Words follow `.ai/product/glossary.md` (Project, Task, View, Status, Relations, 
 > Work with people
 > • Add people as Owner, Member or Viewer, or give someone a single task.
 > • Comment on a task, reply in threads, @mention people and react.
-> • Attach photos and files.
+> • Attach photos, files and voice notes.
 > • Every change is kept in the task's History: who did what, and when.
 > • Show a task from one project in another as a Linked task.
 > • Share a task summary over WhatsApp, with your own message templates.

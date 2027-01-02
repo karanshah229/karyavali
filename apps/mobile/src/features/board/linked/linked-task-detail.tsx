@@ -20,7 +20,7 @@ import { Callout } from '@/components/callout';
 import { EmptyState } from '@/components/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon } from '@/components/ui/icon';
-import { Text } from '@/components/ui/text';
+import { Text, withRoom } from '@/components/ui/text';
 import { TestIds } from '@/constants/test-ids';
 import {
   orderAtEnd,
@@ -272,7 +272,7 @@ function LinkedTaskBody({
             accessibilityLabel={projectName}
           >
             <Text variant="subhead" className="text-primary">
-              {projectName}
+              {withRoom(projectName)}
             </Text>
           </Pressable>
           <Text variant="subhead" className="text-muted-foreground" accessibilityElementsHidden>
@@ -289,7 +289,7 @@ function LinkedTaskBody({
                 className="text-muted-foreground"
                 style={{ fontVariant: ['tabular-nums'] }}
               >
-                {originalId ?? ''}
+                {withRoom(originalId ?? '')}
               </Text>
             )}
             {task.pending && originalId ? <PendingChip /> : null}

@@ -1288,10 +1288,16 @@ service cloud.firestore {
             return data().get(key, null) == null
               || (data()[key] is int && data()[key] > 0 && data()[key] <= 100000);
           }
+          // KD-87: the length of a voice note, at most 5 minutes (VOICE_MAX_MS).
+          function validDuration() {
+            return !('durationMs' in data())
+              || (data().durationMs is int && data().durationMs > 0 && data().durationMs <= 300000
+                && data().mime.matches('^audio/.*'));
+          }
           function validAttachment() {
             return data().keys().hasOnly(['uploaderId', 'name', 'mime', 'size', 'storagePath',
                 'thumbPath', 'width', 'height', 'commentId', 'createdAt', 'deletedAt', 'updatedAt',
-                'lastModifiedBy', 'uploadedAt'])
+                'lastModifiedBy', 'uploadedAt', 'durationMs'])
               && data().uploaderId is string
               && isStringOfSize(data().name, 1, 200)
               && isStringOfSize(data().mime, 3, 255)
@@ -1303,6 +1309,7 @@ service cloud.firestore {
                 || (data().thumbPath == filePath('thumb') && data().mime.matches('^image/.*')))
               && optionalDimension('width')
               && optionalDimension('height')
+              && validDuration()
               && optionalStringOfSize(data(), 'commentId', 200);
           }
           function mayAttach() {

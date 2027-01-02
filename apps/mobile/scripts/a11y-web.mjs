@@ -21,6 +21,13 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { dragFiles } from './test-tools/drag.mjs';
 import { fillInbox, FIRST_SAMPLE_ROW, SIXTH_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import {
+  FAKE_MICROPHONE,
+  firstUse,
+  pressVoice,
+  recordFor,
+  startRecording,
+} from './test-tools/voice.mjs';
+import {
   failInbox,
   launch,
   mobileRoot,
@@ -150,6 +157,29 @@ const previewPhoto = (more) => async (page) => {
   await page.getByTestId('media-preview.photo').waitFor();
   await page.locator('[data-testid="media-preview.crop"]:not([aria-disabled="true"])').waitFor();
   await more?.(page);
+};
+
+/** KD-87: the voice recorder, from the comment field, with Chrome's fake microphone. */
+const voiceRecorder =
+  (more, { refused, first } = {}) =>
+  async (page) => {
+    await openTask(page);
+    const visible = (id) => page.getByTestId(id).filter({ visible: true });
+    await visible('task.activity-comments').click();
+    if (refused)
+      await page.evaluate(() => {
+        navigator.permissions.query = async () => ({ state: 'denied' });
+      });
+    if (first) await firstUse(page);
+    await visible('composer.record').click();
+    await page.getByTestId('voice.sheet').waitFor();
+    await more(page);
+  };
+const recordTwoSeconds = async (page) => {
+  await startRecording(page);
+  await recordFor(page, 2);
+  await pressVoice(page, 'stop');
+  await page.getByTestId('voice.add').waitFor();
 };
 
 /** KD-104: the Inbox with the sample rows. */
@@ -405,6 +435,50 @@ const SCREENS = {
     await page.getByTestId('mark-text.done').click();
     await page.getByTestId('mark-bar.edit-text').waitFor();
   }),
+  // KD-87 slice 4: recording a voice note; on the task it is deleted again.
+  'voice-ask': voiceRecorder((page) => page.getByTestId('voice.allow').waitFor(), { first: true }),
+  'voice-refused': voiceRecorder(
+    (page) =>
+      page.getByTestId('voice.settings').or(page.getByText('Microphone is off')).first().waitFor(),
+    { refused: true },
+  ),
+  'voice-recording': voiceRecorder(async (page) => {
+    await startRecording(page);
+    await recordFor(page, 2);
+  }),
+  'voice-delete': voiceRecorder(async (page) => {
+    await startRecording(page);
+    await recordFor(page, 1);
+    await pressVoice(page, 'delete');
+    await page.getByTestId('voice.discard').waitFor();
+  }),
+  'voice-ready': voiceRecorder(recordTwoSeconds),
+  'voice-composer': voiceRecorder(async (page) => {
+    await recordTwoSeconds(page);
+    await pressVoice(page, 'add');
+    await page.getByTestId('composer.attachment-0').filter({ visible: true }).waitFor();
+  }),
+  'voice-task': async (page) => {
+    await openTask(page);
+    const visible = (id) => page.getByTestId(id).filter({ visible: true });
+    const rows = page.locator('[data-testid^="voice.row-"]').filter({ visible: true });
+    if (await visible('task.attachment-add').count()) await visible('task.attachment-add').click();
+    else {
+      await visible('task.add-details').click();
+      await page.getByRole('dialog').getByText('Attachment', { exact: true }).click();
+    }
+    await visible('task.attachment-add-voice').click();
+    await recordTwoSeconds(page);
+    await pressVoice(page, 'add');
+    await rows.first().waitFor();
+    await rows.first().evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    page.kv.after = async () => {
+      await rows.first().locator('[data-testid^="voice.more-"]').click();
+      await visible('task.attachment-delete').click();
+      await visible('task.attachment-delete-confirm').click();
+      await rows.first().waitFor({ state: 'detached' });
+    };
+  },
   // KD-87: where a dragged file can be dropped.
   'drop-task': dragging('task.screen'),
   'drop-comment': dragging('composer.field'),
@@ -432,7 +506,7 @@ const server = opt('url') ? { url: opt('url'), close() {} } : await serveDist();
 const out = path.join(mobileRoot, 'web-artifacts', 'a11y');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const browser = await launch();
+const browser = await launch(FAKE_MICROPHONE);
 const findings = [];
 const failures = [];
 let checked = 0;

@@ -49,6 +49,8 @@ import {
   SHARE_MAX_PEOPLE,
   softDeleteAttachment,
   sortAttachments,
+  isVoiceNote,
+  VOICE_MAX_MS,
   updateSavedFilterQuery,
   zonedTimeToUtc,
   type SavedFilterQuery,
@@ -358,6 +360,24 @@ describe('attachments', () => {
   });
 
   it('delete, cover and helpers', () => {
+    // KD-87: only what was recorded in the app has a length.
+    const voice = (mime: string, durationMs?: number) =>
+      buildAttachment({
+        projectId: 'P',
+        taskId: 'T',
+        attachmentId: 'v',
+        uploaderId: 'me',
+        name: 'Voice note.m4a',
+        mime,
+        size: 9000,
+        ...(durationMs === undefined ? {} : { durationMs }),
+      });
+    expect(voice('audio/mp4', 23_400.6)).toMatchObject({ durationMs: 23_401, thumbPath: null });
+    expect(voice('audio/mp4', VOICE_MAX_MS + 40).durationMs).toBe(VOICE_MAX_MS);
+    expect(voice('audio/mp4')).not.toHaveProperty('durationMs');
+    expect(voice('application/pdf', 5000)).not.toHaveProperty('durationMs');
+    expect(isVoiceNote(voice('audio/mp4', 5000))).toBe(true);
+    expect(isVoiceNote(voice('audio/mpeg'))).toBe(false);
     expect(softDeleteAttachment({ deletedAt: null }, 'me', 'NOW')).toEqual({
       deletedAt: 'NOW',
       lastModifiedBy: 'me',

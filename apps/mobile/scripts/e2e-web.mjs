@@ -2,7 +2,7 @@
 /**
  * End-to-end check of the web app on karyavali-dev (test user 1): sign-in, first-time setup, a project, tasks, mouse
  * drag, keyboard, right-click menu, selecting tasks (KD-57, KD-58: Archive, Delete, Restore, KD-59: Assign, Unassign, KD-60: Due date, Priority, Tags, Pin, KD-61: Nudge, KD-62: the question of Move to project, KD-63: the sheets of Make a copy and Show in another project, KD-64: the sheet of Export; `KV_OLD_FUNCTIONS=1` answers `nudgeTasks` itself, for a project without it; `KV_OLD_RULES=1` leaves out saving many at once and a subtask of an assigned task (KD-77), for a project without the rules), task detail, text box keys (KD-3, KD-6), date picker, Repeat (KD-86), My Tasks as a Board, a Table and a Calendar (KD-68), Default project (KD-101; `KV_OLD_PREFS_RULES=1` leaves it out, for a project without its rules), Show times as (KD-98; `KV_OLD_TIME_RULES=1` leaves it out, for a project without its rules), open subtasks in a WhatsApp message (KD-98), notes
- * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo preview and marks (KD-87), photo viewer (KD-55), PDF in the viewer (KD-33), the Inbox of test user 2 (KD-104), search, reload, history (Back), archive
+ * (headings, undo, paste; KD-8, KD-11), comment (keys, markdown; KD-3, KD-29), attachment, photo preview and marks (KD-87), voice notes with Chrome's fake microphone (KD-87; `KV_OLD_VOICE_RULES=1` leaves them out, for a project without the rule for `durationMs`; other browsers skip them), photo viewer (KD-55), PDF in the viewer (KD-33), the Inbox of test user 2 (KD-104), search, reload, history (Back), archive
  * and sign-out. Uses names scripts/e2e-cleanup.mjs recognises
  * ("Flow <run>").
  *
@@ -22,6 +22,16 @@ import { dragFiles, paste as pasteInto } from './test-tools/drag.mjs';
 import { fillInbox, MERGED_SAMPLE_ROW, SIXTH_SAMPLE_ROW } from './test-tools/inbox.mjs';
 import { samplePdf } from './test-tools/pdf.mjs';
 import {
+  FAKE_MICROPHONE,
+  firstUse,
+  inspectVoice,
+  leaveAndComeBack,
+  pressVoice,
+  recorded,
+  recordFor,
+  startRecording,
+} from './test-tools/voice.mjs';
+import {
   failInbox,
   holdTaskLists,
   launch,
@@ -40,7 +50,7 @@ mkdirSync(out, { recursive: true });
 
 const run = `p${Date.now().toString(36).slice(-4)}`;
 const project = `Flow ${run}`;
-const browser = await launch();
+const browser = await launch(FAKE_MICROPHONE);
 const context = await browser.newContext({ viewport: VIEWPORTS.wide, locale: 'en-GB' });
 // Playwright's WebKit for Windows needs ~16 ms per stored row, so its pages load slowly.
 context.setDefaultTimeout(process.env.KV_BROWSER === 'webkit' ? 90_000 : 20_000);
@@ -843,7 +853,9 @@ try {
   await step('nudge one task, then several: the one from today is left out (KD-61)', async () => {
     const ravi = () => dialog().getByRole('checkbox', { name: /^Ravi Contact/ });
     await tick(three);
-    assert.equal(await bulk('nudge').count(), 0, 'Nudge with nobody assigned');
+    // No Nudge with nobody assigned. Waits: soon after a page load the browser can show the version
+    // from before the last change until the server answers (KD-58).
+    await bulk('nudge').waitFor({ state: 'detached' });
     await bulk('stop').click();
     await tick(three);
     await act('assign');
@@ -1947,6 +1959,208 @@ try {
     await card('Beta renamed').click();
     await id('task.attachments-header').waitFor();
   });
+  // Chrome's fake microphone; Playwright's Firefox and WebKit have none.
+  if (!process.env.KV_OLD_VOICE_RULES && !process.env.KV_BROWSER) {
+    const rows = page.locator('[data-testid^="voice.row-"]').filter(visible);
+    const voiceIn = (row, part) => row.locator(`[data-testid^="voice.${part}-"]`);
+    const sent = () =>
+      page.waitForFunction(
+        () => {
+          const outbox = JSON.parse(localStorage.getItem('karyavali.attachment-outbox') ?? '{}');
+          return !Object.keys(outbox.state?.entries ?? {}).length;
+        },
+        null,
+        { timeout: 90_000 },
+      );
+    /** Presses play and waits until it has moved. */
+    const play = async (row) => {
+      await voiceIn(row, 'play').click();
+      await row.getByText(/^0:0[1-9] of/).waitFor();
+    };
+    const inAllSizes = async (name) => {
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        for (const size of ['zoomed', 'narrow', 'wide']) {
+          await page.setViewportSize(VIEWPORTS[size]);
+          await page.waitForTimeout(400);
+          await shot(`${name}-${size}-${colorScheme}`);
+        }
+      }
+    };
+
+    await step(
+      'record a voice note: ask, pause, leave the page, hear it, add (KD-87)',
+      async () => {
+        // On a task of its own: the steps around this one count what is on theirs.
+        await page.goBack();
+        await id('project.screen').waitFor();
+        await newTask('Voice');
+        await card('Voice').click();
+        await id('task.screen').waitFor();
+        let explained = false;
+        // The clipboard given further up refuses everything that is not in the list.
+        await context.grantPermissions(['clipboard-read', 'clipboard-write', 'microphone']);
+        await firstUse(page);
+        await id('task.add-details').click();
+        await dialog().getByText('Attachment', { exact: true }).click();
+        await id('task.attachment-add-voice').click();
+        await startRecording(page, {
+          onAsk: async () => {
+            explained = true;
+            await text(
+              'Karyavali uses the microphone only while you record a voice note.',
+            ).waitFor();
+            await shot('voice-ask');
+          },
+        });
+        assert.ok(explained, 'the first use says what the microphone is for');
+        await id('voice.title').getByText('Recording').waitFor();
+        await recordFor(page, 2);
+        await inAllSizes('voice-recording');
+
+        // Paused: the time stands still.
+        await pressVoice(page, 'pause');
+        await id('voice.title').getByText('Paused').waitFor();
+        const stood = await recorded(page);
+        await page.waitForTimeout(1500);
+        assert.equal(await recorded(page), stood);
+        await pressVoice(page, 'resume');
+        await recordFor(page, stood + 1);
+
+        // The page is left: paused by itself, kept, and it does not go on by itself.
+        await leaveAndComeBack(page);
+        await text('Paused because you left the app or had a call. Nothing is lost.').waitFor();
+        await shot('voice-interrupted');
+        await pressVoice(page, 'resume');
+
+        // Escape and Back ask first; "Keep" keeps it, paused.
+        await page.keyboard.press('Escape');
+        await text('Delete this recording?').waitFor();
+        await page.getByRole('button', { name: 'Keep', exact: true }).click();
+        await page.goBack();
+        await text('Delete this recording?').waitFor();
+        await page.getByRole('button', { name: 'Keep', exact: true }).click();
+        await id('voice.title').getByText('Paused').waitFor();
+        const length = await recorded(page);
+        await pressVoice(page, 'stop');
+        await text('Only you can hear it until you add it.').waitFor();
+        assert.equal(await rows.count(), 0, 'nothing is added before "Add"');
+        await play(id('voice.sheet'));
+        await inAllSizes('voice-ready');
+        await pressVoice(page, 'add');
+        await page.getByTestId('voice.sheet').waitFor({ state: 'detached' });
+        await rows.first().getByText('Your voice note').waitFor();
+        await sent();
+
+        // What is on the server, not this browser's copy.
+        const asked = page.waitForRequest(
+          (r) => /firebasestorage/.test(r.url()) && r.resourceType() === 'media',
+        );
+        await play(rows.first());
+        const answer = await context.request.get((await asked).url());
+        const file = await inspectVoice(await answer.body());
+        console.log(
+          `     the file: ${JSON.stringify(file)}, ${(await answer.body()).length} bytes`,
+        );
+        assert.equal(answer.headers()['content-type'], 'audio/mp4');
+        assert.equal(file.channels, 1);
+        assert.ok(Math.abs(file.duration - length) < 1.6, `${file.duration} s, shown ${length}`);
+        assert.ok(file.indexFirst && !file.inPieces, 'an ordinary MP4');
+      },
+    );
+
+    await step('play a voice note with the keyboard; one plays at a time (KD-87)', async () => {
+      const first = rows.first();
+      const button = voiceIn(first, 'play');
+      if (/^Pause/.test(await button.getAttribute('aria-label'))) await button.click();
+      const bar = voiceIn(first, 'position');
+      await bar.focus();
+      await page.keyboard.press('Home');
+      await first.getByText(/^0:00 of/).waitFor();
+      await page.keyboard.press('Space');
+      await page.waitForFunction(
+        (e) => /^Pause/.test(e.getAttribute('aria-label')),
+        await button.elementHandle(),
+      );
+      await page.keyboard.press('Space');
+      await page.waitForFunction(
+        (e) => /^Play/.test(e.getAttribute('aria-label')),
+        await button.elementHandle(),
+      );
+
+      // A comment that is only a voice note.
+      await id('task.activity-comments').click();
+      await id('composer.record').click();
+      await startRecording(page);
+      await recordFor(page, 3);
+      await pressVoice(page, 'stop');
+      await pressVoice(page, 'add');
+      await id('composer.attachment-0')
+        .getByText(/^Voice note · 0:0\d$/)
+        .waitFor();
+      await shot('voice-composer');
+      await id('composer.send').click();
+      const inComment = page.locator('[data-testid^="voice.comment-"]').filter(visible);
+      await inComment.first().waitFor();
+      await sent();
+      assert.equal(await rows.count(), 2);
+      await play(first);
+      await play(inComment.first());
+      assert.match(await button.getAttribute('aria-label'), /^Play/);
+      await shot('voice-in-comment');
+    });
+
+    await step(
+      'a voice note without a connection, its menu, and a refused microphone (KD-87)',
+      async () => {
+        await context.setOffline(true);
+        try {
+          await id('task.attachment-add').click();
+          await id('task.attachment-add-voice').click();
+          await startRecording(page);
+          await recordFor(page, 2);
+          await pressVoice(page, 'stop');
+          await pressVoice(page, 'add');
+          await rows.nth(2).getByText('Waiting to upload').waitFor();
+          await play(rows.nth(2));
+          await inAllSizes('voice-in-task');
+        } finally {
+          await context.setOffline(false);
+        }
+        await sent();
+        await page.reload();
+        await rows.nth(2).waitFor();
+        await voiceIn(rows.nth(2), 'more').click();
+        assert.equal(await dialog().getByText('Open', { exact: true }).count(), 0);
+        await id('task.attachment-delete').click();
+        await id('task.attachment-delete-confirm').click();
+        await page.waitForFunction(
+          () => document.querySelectorAll('[data-testid^="voice.row-"]').length === 2,
+        );
+
+        // Refused in the browser.
+        await page.evaluate(() => {
+          navigator.permissions.query = async () => ({ state: 'prompt' });
+          navigator.mediaDevices.getUserMedia = async () => {
+            throw new DOMException('denied', 'NotAllowedError');
+          };
+        });
+        await id('task.attachment-add').click();
+        await id('task.attachment-add-voice').click();
+        await id('voice.allow').click();
+        await id('voice.title').getByText('Microphone is off').waitFor();
+        await shot('voice-refused');
+        await id('voice.close').click();
+        await page.getByTestId('voice.sheet').waitFor({ state: 'detached' });
+        await page.reload();
+        await id('task.screen').waitFor();
+
+        await page.goto(projectUrl);
+        await card('Beta renamed').click();
+        await id('task.attachments-header').waitFor();
+      },
+    );
+  }
   await step('a PDF opens in the viewer and leaves it the keyboard (KD-33)', async () => {
     const tiles = page.locator('[data-testid^="task.attachment-"]:not([data-testid$="-add"])');
     const count = await tiles.count();

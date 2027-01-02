@@ -22,13 +22,15 @@ To show which contacts are on Karyavali, the app sends their phone numbers to ou
 
 Browsers can't read an address book. When you allow contacts, your phone also saves the names and numbers of contacts who are on Karyavali, or whom someone has already invited or given a task, to your private account area, so the web app shows the names you use. Only you can read them. No other contacts are saved. You can turn this off with "Names on the web app" under People; if you allowed contacts before this existed, it stays off until you turn it on. Turning it off, turning contacts off or signing out on the phone deletes them.
 
-## Camera, photos and files
+## Camera, microphone, photos and files
 
 The camera is used only when you take a profile photo or a photo to attach to a task. Photos and files are picked with the system picker, and only the one you choose is uploaded. Photos are re-encoded before upload, which removes location and other metadata.
 
+The microphone is used only while you record a voice note, and you are asked the first time. You can listen to it before you add it; only then is it uploaded. The people who can see the task can play it, and deleting it removes the file.
+
 ## Where it lives
 
-Data is stored in Google Firebase (Firestore in Mumbai, India; who has a task open in Singapore; photos and files in the United States). Phone verification is handled by Firebase Authentication, push notifications by Firebase Cloud Messaging.
+Data is stored in Google Firebase (Firestore in Mumbai, India; who has a task open in Singapore; photos, voice notes and files in the United States). Phone verification is handled by Firebase Authentication, push notifications by Firebase Cloud Messaging.
 
 ## History
 

@@ -1,0 +1,10 @@
+# Tour step (KD-87 slice 4): the recorded voice note, to hear before it is added.
+appId: com.karyavali.app
+---
+- tapOn:
+    id: 'voice.stop'
+- extendedWaitUntil:
+    visible:
+      id: 'voice.add'
+    timeout: 20000
+- waitForAnimationToEnd
