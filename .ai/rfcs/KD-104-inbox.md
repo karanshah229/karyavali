@@ -252,7 +252,7 @@ Approved by the owner on 2027-01-01 with the defaults of section 6.
 |---|---|---|---|
 | 1 | | Done (PR 143) | 2027-01-01 |
 | 2 | | Done (PR 147) | 2027-01-01 |
-| 3 | | Built (PR 148) | Not yet |
+| 3 | | Done (PR 148) | 2027-01-02 |
 | 4 | | Not started | |
 | 5 | | Not started | |
 | 6 | | Not started | |
