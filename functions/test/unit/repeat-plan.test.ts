@@ -24,8 +24,13 @@ function fridays(on?: string, over: Partial<Recurrence> = {}): Recurrence {
 }
 const open = (o: DocData = {}): DocData => ({ kind: 'task', statusCategory: 'open', ...o });
 const done = (o: DocData = {}): DocData => ({ ...open(o), statusCategory: 'done' });
-const plan = (before: DocData | null, task: DocData, when: string, noDueDate = true) =>
-  planRepeatFixes(before, task, { atMs: at(when), noDueDate });
+const plan = (
+  before: DocData | null,
+  task: DocData,
+  when: string,
+  noDueDate = true,
+  dated = false,
+) => planRepeatFixes(before, task, { atMs: at(when), noDueDate, dated });
 
 const noDate = { dueAt: null, dueHasTime: false, dueDate: null };
 const waits = {
@@ -58,6 +63,122 @@ describe('the schedule day', () => {
     const before = open({ ...due('2026-12-04'), recurrence });
     const after = open({ recurrence: fridays('2026-12-18') });
     expect(plan(before, after, '2026-12-02T10:00:00')).toEqual({});
+  });
+});
+
+/** Events may come in any order, twice, or late: `write` is the version before and after each. */
+describe('the schedule day, whatever order the events come in', () => {
+  const every2 = (on?: string) => fridays(on, { interval: 2 });
+  const dated = open({ ...due('2026-12-04'), recurrence: every2() });
+  // Taken off by a person; the server clears `dueDate` in a write of its own, with its own event.
+  const taken = open({ dueDate: '2026-12-04', recurrence: every2() });
+  const cleared = open({ ...noDate, recurrence: every2() });
+  const finished = { ...cleared, statusCategory: 'done' };
+  /** The version before, the time, and whether the version after it had a due date. */
+  type Write = [DocData | null, string, boolean?];
+  const removal: Write = [dated, '2026-12-02T10:00:00'];
+  const clearing: Write = [taken, '2026-12-02T10:00:01'];
+  const finishing: Write = [cleared, '2026-12-02T10:00:05'];
+
+  /** What is stored after these events, each handled on the task as it is then. */
+  function handle(task: DocData, events: Write[]): DocData {
+    let now = task;
+    for (const [before, when, dated] of events) {
+      const { 'recurrence.anchor.on': on, ...own } = plan(before, now, when, true, dated);
+      const recurrence = now.recurrence as Recurrence;
+      now = { ...now, ...own };
+      if (on)
+        now.recurrence = { ...recurrence, anchor: { ...recurrence.anchor, on: on as string } };
+    }
+    return now;
+  }
+  const dayOf = (task: DocData) => (task.recurrence as Recurrence).anchor.on;
+
+  it.each([
+    ['in order', [removal, clearing]],
+    ['the later one first', [clearing, removal]],
+    ['each twice', [clearing, clearing, removal, clearing, removal]],
+  ])('a due date taken off: %s', (_name, events) => {
+    expect(dayOf(handle(cleared, events))).toBe('2026-12-04');
+  });
+
+  it.each([
+    ['made with it', null],
+    ['the repeat was added to a task with one', open(due('2026-12-04'))],
+  ])('a due date taken off before the repeat itself was handled: %s', (_name, before) => {
+    const set: Write = [before, '2026-12-02T09:59:59', true];
+    for (const events of [
+      [set, removal, clearing],
+      [clearing, set, removal],
+      [removal, clearing, set],
+    ])
+      expect(dayOf(handle(cleared, events))).toBe('2026-12-04');
+  });
+
+  it('is not guessed by a later event: the one that took it away comes', () => {
+    expect(plan(taken, cleared, clearing[1])).toEqual({});
+  });
+
+  it.each([
+    ['in order', [removal, clearing, finishing]],
+    ['finished first', [finishing, clearing, removal]],
+    ['finished first, and again', [finishing, removal, finishing, clearing, removal]],
+  ])('finished right away: %s', (_name, events) => {
+    expect(handle(finished, events)).toMatchObject({
+      recurrence: { anchor: { on: '2026-12-04' } },
+      // Two weeks after the day it was due, not after today.
+      nextRepeatAt: ts('2026-12-18T00:00:00'),
+      nextRepeatFrom: ts('2026-12-02T10:00:05'),
+    });
+  });
+
+  it.each([
+    [
+      'in order',
+      [
+        [open(), '2026-12-02T23:59:00'],
+        [cleared, '2026-12-03T00:01:00'],
+      ],
+    ],
+    [
+      'the later one first',
+      [
+        [cleared, '2026-12-03T00:01:00'],
+        [open(), '2026-12-02T23:59:00'],
+      ],
+    ],
+  ] as [string, Write[]][])('a repeat on a task without a due date: %s', (_name, events) => {
+    expect(dayOf(handle(cleared, events))).toBe('2026-12-02');
+  });
+
+  it.each([
+    ['in order', [0, 1]],
+    ['the later one first', [1, 0]],
+  ])('an older app writes the repeat without it, then something else: %s', (_name, order) => {
+    const events: Write[] = [
+      [open({ ...noDate, recurrence: every2('2026-12-04') }), '2026-12-09T10:00:00'],
+      [cleared, '2026-12-09T10:00:01'],
+    ];
+    expect(
+      dayOf(
+        handle(
+          cleared,
+          order.map((i) => events[i] as Write),
+        ),
+      ),
+    ).toBe('2026-12-04');
+  });
+
+  it('a day set on purpose stays, also when the removal comes late or twice', () => {
+    const chosen = open({ ...noDate, recurrence: every2('2026-12-18') });
+    expect(dayOf(handle(chosen, [clearing, removal, removal]))).toBe('2026-12-18');
+  });
+
+  it('is kept on a deleted task, for when it is restored', () => {
+    const gone = { ...cleared, deletedAt: 1 };
+    const kept = handle(gone, [[cleared, '2026-12-02T10:00:02'], removal]);
+    expect(kept).toMatchObject({ recurrence: { anchor: { on: '2026-12-04' } } });
+    expect(kept).not.toHaveProperty('nextRepeatAt');
   });
 });
 

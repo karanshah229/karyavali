@@ -356,6 +356,70 @@ describe('a repeat with a due date', () => {
   });
 });
 
+describe('events in the wrong order', () => {
+  /** What an event finds: the task as it is when it comes. */
+  const on = async () => (await rec('t')).anchor.on ?? null;
+  const everyTwo = () => repeat('t', { interval: 2 }, null);
+
+  it('a due date taken off: the clean-up of the server comes first', async () => {
+    await write('t', taskDoc({ ...dueOn(3), recurrence: everyTwo() }));
+    const removal = await change(`projects/${P}/tasks/t`, { dueAt: null, dueHasTime: false });
+    // What handling the removal writes before it gets to the schedule day.
+    const clearing = await change(`projects/${P}/tasks/t`, { dueDate: null });
+    await deliver(clearing);
+    expect(await on()).toBeNull();
+    await deliver(removal);
+    expect(await on()).toBe(day(3));
+    await deliver(clearing);
+    await deliver(removal);
+    expect(await on()).toBe(day(3));
+  });
+
+  it('and finished right away: the next one still comes on its day', async () => {
+    await write('t', taskDoc({ ...dueOn(3), recurrence: everyTwo() }));
+    const removal = await change(`projects/${P}/tasks/t`, {
+      dueAt: null,
+      dueHasTime: false,
+      dueDate: null,
+    });
+    const finishing = await change(`projects/${P}/tasks/t`, {
+      columnId: 'done',
+      statusCategory: 'done',
+    });
+    await deliver(finishing);
+    await deliver(removal);
+    expect(await on()).toBe(day(3));
+    expect(await waitsUntil('t')).toBe(midnight(5));
+    await makeDueRepeats(db, midnight(5));
+    expect((await rec('t_r1')).anchor.on).toBe(day(5));
+  });
+
+  it('a repeat set together with a due date that is then taken off: both come late', async () => {
+    const made = await change(
+      `projects/${P}/tasks/t`,
+      taskDoc({ ...dueOn(3), recurrence: everyTwo() }),
+    );
+    const removal = await change(`projects/${P}/tasks/t`, {
+      dueAt: null,
+      dueHasTime: false,
+      dueDate: null,
+    });
+    await deliver(made);
+    expect(await on()).toBeNull();
+    await deliver(removal);
+    expect(await on()).toBe(day(3));
+  });
+
+  it('a repeat on a task that never had a due date: a later change comes first', async () => {
+    await write('t', taskDoc());
+    const set = await change(`projects/${P}/tasks/t`, { recurrence: everyTwo() });
+    const title = await change(`projects/${P}/tasks/t`, { title: 'New' });
+    await deliver(title);
+    await deliver(set);
+    expect(await on()).toBe(day(0));
+  });
+});
+
 describe('removing the dates of repeating tasks', () => {
   const quiet = async () => ({
     history: (await db.collectionGroup('audit').get()).size,

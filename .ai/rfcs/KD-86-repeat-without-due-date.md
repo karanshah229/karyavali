@@ -128,7 +128,8 @@ isn't on the client's list can't be written by it.
 **Functions**
 
 - `planTaskFixes` no longer clears the repeat of a task without a due date.
-- `planRepeatFixes` (`functions/src/tasks/repeat-plan.ts`), on every write of a repeating task: keeps `anchor.on`; sets
+- `planRepeatFixes` (`functions/src/tasks/repeat-plan.ts`), on every write of a repeating task: keeps `anchor.on` (only the
+  write that set the repeat falls back to its own day; events may come in any order); sets
   `nextRepeatAt` when the task is finished and clears it when it is reopened, deleted or stopped; and, once `noDueDate` is
   on, takes a due date off.
 - The next day is the first one on the schedule **after both** `anchor.on` and the day it was finished (`nextRepeatDay`,
