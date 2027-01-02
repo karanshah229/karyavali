@@ -52,8 +52,14 @@ const A = TestIds.archivedTasks;
 const D = TestIds.deletedTasks;
 const B = TestIds.bulk;
 
-function setup(role: Role, tasks: TaskDoc[], project: Partial<ProjectDoc> = {}) {
-  const list = { data: tasks, loading: false, error: null };
+function setup(
+  role: Role,
+  tasks: TaskDoc[],
+  project: Partial<ProjectDoc> = {},
+  /** The answer comes from what is stored on this device, not from the server. */
+  fromCache = false,
+) {
+  const list = { data: tasks, loading: false, error: null, ...(fromCache ? { fromCache } : {}) };
   m.useProject.mockReturnValue({
     data: makeProject(project),
     loading: false,
@@ -162,5 +168,46 @@ describe('Deleted tasks (J10)', () => {
     await render(<DeletedTasksScreen />);
     expect(screen.getByText('Only Owners and Members can restore tasks.')).toBeOnTheScreen();
     expect(screen.queryByTestId(D.restore('a'))).toBeNull();
+  });
+});
+
+/**
+ * Right after a page load a browser can show its stored version from before the last change for a
+ * moment: the deleted task was there, gone, and there again once the server answered.
+ */
+describe.each([
+  ['Archived tasks', ArchivedTasksScreen, archived, A],
+  ['Deleted tasks', DeletedTasksScreen, deleted, D],
+] as const)('%s while only this device has answered', (_name, Screen, make, ids) => {
+  const count = () => screen.getByTestId(B.count);
+
+  it('the only ticked task comes back ticked', async () => {
+    setup('owner', [make('a')], {}, true);
+    const view = await render(<Screen />);
+    await fireEvent(screen.getByTestId(ids.row('a')), 'longPress');
+    setup('owner', [], {}, true);
+    await view.rerender(<Screen />);
+    expect(count()).toHaveTextContent('0 selected');
+    expect(screen.queryByTestId(ids.emptyTitle)).toBeNull();
+    setup('owner', [make('a')]);
+    await view.rerender(<Screen />);
+    expect(count()).toHaveTextContent('1 selected');
+    expect(screen.getByTestId(ids.row('a'))).toBeChecked();
+  });
+
+  it('a task that is really gone leaves the selection; the last one ends it', async () => {
+    setup('owner', [make('a'), make('b')], {}, true);
+    const view = await render(<Screen />);
+    await fireEvent(screen.getByTestId(ids.row('a')), 'longPress');
+    await fireEvent.press(screen.getByTestId(ids.row('b')));
+    setup('owner', [make('b')], {}, true);
+    await view.rerender(<Screen />);
+    setup('owner', [make('b')]);
+    await view.rerender(<Screen />);
+    expect(count()).toHaveTextContent('1 selected');
+    setup('owner', []);
+    await view.rerender(<Screen />);
+    expect(screen.queryByTestId(B.bar)).toBeNull();
+    expect(screen.getByTestId(ids.emptyTitle)).toBeOnTheScreen();
   });
 });

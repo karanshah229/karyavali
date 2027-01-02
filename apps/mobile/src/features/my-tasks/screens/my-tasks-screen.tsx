@@ -403,6 +403,7 @@ export function MyTasksScreen() {
     shown: shownTasks,
     rows: view === 'list' ? rowTasks : shownTasks,
     tasks: visibleTasks,
+    fromCache: !!(approving ? waitingForMe : mine).fromCache,
     projectsById,
     taskOnly: taskOnlyProjects,
     completion,

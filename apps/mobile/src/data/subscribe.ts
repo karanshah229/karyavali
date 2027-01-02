@@ -152,6 +152,7 @@ function attachShared(key: string, entry: SharedQuery) {
         loading: false,
         error: null,
         ...(entry.answered ? { answered: true } : {}),
+        ...(snap.metadata?.fromCache ? { fromCache: true } : {}),
       });
     },
     (error) => {

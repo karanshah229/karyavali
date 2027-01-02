@@ -393,11 +393,11 @@ function MemberProjectScreen() {
         : shownKeys,
     [view, listSections, collapsed, shownKeys],
   );
-  const selection = useSelection(shownKeys, rowKeys);
   const tasksByKey = React.useMemo(
     () => new Map(allTasks.map((t) => [selectionKey(t), t])),
     [allTasks],
   );
+  const selection = useSelection(shownKeys, rowKeys, tasksState.fromCache ? tasksByKey : null);
   const itemOf = React.useCallback(
     (key: string): BulkTask | null => {
       const task = tasksByKey.get(key);
