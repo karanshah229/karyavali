@@ -68,6 +68,14 @@ const asksApproval = (item: InboxDoc): boolean => {
   );
 };
 
+/**
+ * Does this row of "For you" ask me to approve its one task, and does that task (`waiting`) still
+ * wait for me? Then it has "Approve" and "Send back" (RFC 3.3).
+ */
+export function canDecide(row: InboxEntry, waiting: { has(taskId: string): boolean }): boolean {
+  return row.parts.some((doc) => asksApproval(doc) && waiting.has(taskOf(doc) ?? ''));
+}
+
 const READ = { toMillis: () => 0 };
 
 const newestFirst = (items: Iterable<InboxDoc>): InboxDoc[] =>

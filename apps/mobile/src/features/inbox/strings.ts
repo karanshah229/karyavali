@@ -42,6 +42,8 @@ const en = {
     approvalsOne: '1 task waits for your approval',
     approvals: '{n} tasks wait for your approval',
   },
+  /** KD-104: Approve or Send back, when somebody else was faster. */
+  notWaiting: 'This is no longer waiting for your approval.',
   caughtUp: {
     title: "You're all caught up",
     body: 'Updates you have read are under All.',
@@ -148,6 +150,7 @@ const en = {
     unassigned_self_tasks: '{actor} unassigned themselves from {n} tasks',
     // KD-94
     approval_asked: '{actor} finished this. Approve?',
+    approval_asked_over: '{actor} finished this',
     approval_asked_tasks: '{actor} finished {n} tasks. They wait for your approval',
     approved: '{actor} approved this',
     approved_tasks: '{actor} approved {n} tasks',

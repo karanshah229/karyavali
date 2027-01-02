@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must use require. */
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as React from 'react';
+
+import { TestIds } from '@/constants/test-ids';
 
 import { InboxRow } from './inbox-row';
 import { mergeByTask, type InboxDoc } from '../domain/inbox-view';
@@ -22,17 +24,24 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-jest.mock('@/hooks/use-layout', () => ({ useLayout: () => ({ wide: mockWidth >= 768 }) }));
+jest.mock('@/hooks/use-layout', () => ({
+  useLayout: () => ({ wide: mockWidth >= 768, contentWidth: mockWidth - 88 }),
+}));
 
 const noop = () => {};
 beforeEach(() => {
   mockFontScale = 1;
   mockWidth = 390;
+  jest.clearAllMocks();
 });
 
 const person = { name: 'Karan', avatarUrl: null, dormant: false };
 /** The one row that these docs make. */
-const show = (docs: InboxDoc[], projectName: string | null = null) =>
+const onPress = jest.fn();
+const onToggleRead = jest.fn();
+const onApprove = jest.fn();
+const onSendBack = jest.fn();
+const show = (docs: InboxDoc[], projectName: string | null = null, decidable = false) =>
   render(
     <InboxRow
       item={mergeByTask(docs)[0]!}
@@ -41,10 +50,13 @@ const show = (docs: InboxDoc[], projectName: string | null = null) =>
       formatTime={() => '8:00'}
       projectName={projectName}
       canOpenProject={false}
-      onPress={noop}
-      onToggleRead={noop}
+      decidable={decidable}
+      onPress={onPress}
+      onToggleRead={onToggleRead}
       onMenu={noop}
       onOpenProject={noop}
+      onApprove={onApprove}
+      onSendBack={onSendBack}
     />,
   );
 
@@ -146,4 +158,53 @@ it('wide windows say it on one line', async () => {
   // Never cut with the line.
   expect(screen.getByText('and 2 more')).toBeTruthy();
   expect(screen.getByText('Fix the gate').props.numberOfLines).toBe(1);
+});
+
+describe('Approve and Send back (KD-104 slice 4)', () => {
+  const ask = doc('1', 'approval_asked');
+  const approve = TestIds.inbox.approve('t1_today');
+  const sendBack = TestIds.inbox.sendBack('t1_today');
+
+  it('only on a row that can be decided', async () => {
+    await show([ask]);
+    expect(screen.queryByTestId(approve)).toBeNull();
+    expect(screen.queryByTestId(sendBack)).toBeNull();
+    const row = screen.getByTestId(TestIds.inbox.row('t1_today'));
+    expect(row.props.accessibilityActions).toHaveLength(1);
+  });
+
+  it.each([
+    ['phone', 390, 1],
+    ['phone, 200% text', 390, 2],
+    ['tablet', 800, 1],
+    ['wide', 1280, 1],
+  ])('beside the row, not in it, named after the task: %s', async (_, width, scale) => {
+    mockWidth = width;
+    mockFontScale = scale;
+    await show([ask], null, true);
+    // A button inside the row's button would open the task too.
+    const row = within(screen.getByTestId(TestIds.inbox.row('t1_today')));
+    expect(row.queryByTestId(approve)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Approve: Fix the gate'));
+    await fireEvent.press(screen.getByLabelText('Send back: Fix the gate'));
+    expect(onApprove).toHaveBeenCalledTimes(1);
+    expect(onSendBack).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(onToggleRead).not.toHaveBeenCalled();
+  });
+
+  it('are actions of the row for a screen reader', async () => {
+    await show([ask], null, true);
+    const row = screen.getByTestId(TestIds.inbox.row('t1_today'));
+    expect(row.props.accessibilityActions).toEqual([
+      { name: 'toggleRead', label: 'Mark as read' },
+      { name: 'approve', label: 'Approve' },
+      { name: 'sendBack', label: 'Send back' },
+    ]);
+    for (const actionName of ['approve', 'sendBack'])
+      await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName } });
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+    expect(onSendBack).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
 });

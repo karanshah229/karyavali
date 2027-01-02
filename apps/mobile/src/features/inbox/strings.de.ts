@@ -35,6 +35,7 @@ export const de: Translation<InboxStrings> = {
     approvalsOne: '1 Aufgabe wartet auf deine Freigabe',
     approvals: '{n} Aufgaben warten auf deine Freigabe',
   },
+  notWaiting: 'Das wartet nicht mehr auf deine Freigabe.',
   caughtUp: {
     title: 'Du bist auf dem neuesten Stand',
     body: 'Gelesene Neuigkeiten findest du unter „Alle“.',
@@ -131,6 +132,7 @@ export const de: Translation<InboxStrings> = {
     unassigned_tasks_mixed: '{actor} hat die Zuständigen von {n} Aufgaben geändert',
     unassigned_self_tasks: '{actor} hat sich bei {n} Aufgaben als zuständig entfernt',
     approval_asked: '{actor} hat dies fertig gemeldet. Freigeben?',
+    approval_asked_over: '{actor} hat dies fertig gemeldet',
     approval_asked_tasks: '{actor} ist mit {n} Aufgaben fertig. Sie warten auf deine Freigabe',
     approved: '{actor} hat dies freigegeben',
     approved_tasks: '{actor} hat {n} Aufgaben freigegeben',
